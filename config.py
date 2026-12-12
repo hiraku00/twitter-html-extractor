@@ -4,6 +4,8 @@
 検索キーワードやその他の設定を管理
 """
 
+import os
+
 # デフォルトの検索キーワード
 DEFAULT_SEARCH_KEYWORD = '"dtv" "ビザ"'
 
@@ -56,14 +58,13 @@ def get_prefix_folders(prefix):
             'csv': f"data/output/{prefix}/csv"
         }
 
-# 日付形式設定
-DATE_FORMAT = '%Y-%m-%d'
-TIME_FORMAT = '%H:%M:%S'
+def get_input_dir(keyword_type, search_keyword=None):
+    """HTMLの保存・読み込み先。カスタム検索キーワード指定時は searchkeyword フォルダ。"""
+    if search_keyword:
+        return f"{INPUT_FOLDER}/searchkeyword"
+    return get_prefix_folders(KEYWORD_PREFIX_MAPPING.get(keyword_type))['input']
 
-# デバッグ出力設定
-DEBUG = False
-
-# 検索クエリのテンプレート（クリップボードのuntil日時を使用）
+# 検索クエリのテンプレート
 SEARCH_QUERY_TEMPLATE_WITH_SINCE = 'since:{date}_00:00:00_JST {until_datetime} {keyword}'
 SEARCH_QUERY_TEMPLATE_WITHOUT_SINCE = '{until_datetime} {keyword}'
 
@@ -86,37 +87,6 @@ WAIT_SECONDS = {
     'initial_page_load': 0.5,
 }
 
-# マウスポジション設定ファイルのパス
-import os
-# リポジトリ内に保存（data/config/positions.json）
+# マウスポジション設定ファイルのパス（リポジトリ内 data/config/positions.json）
 _PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
-CONFIG_DIR = os.path.join(_PROJECT_ROOT, 'data', 'config')
-POSITION_CONFIG_PATH = os.path.join(CONFIG_DIR, "positions.json")
-
-# デフォルトのマウスポジション設定
-DEFAULT_POSITIONS = {
-    'search_box': {'x': 0, 'y': 0},  # 検索ボックスの位置
-    'extension_button': {'x': 0, 'y': 0}  # 拡張ボタンの位置
-}
-
-def save_mouse_positions_configured_flag(configured=True):
-    """マウスポジション設定済みフラグをファイルに保存する"""
-    try:
-        ensure_config_dir()
-        flag_path = os.path.join(CONFIG_DIR, "mouse_positions_configured.json")
-        with open(flag_path, 'w') as f:
-            json.dump({'configured': configured}, f)
-    except Exception as e:
-        print(f"警告: マウスポジション設定フラグの保存に失敗しました: {e}")
-
-def load_mouse_positions_configured_flag():
-    """マウスポジション設定済みフラグを読み込む"""
-    try:
-        flag_path = os.path.join(CONFIG_DIR, "mouse_positions_configured.json")
-        if os.path.exists(flag_path):
-            with open(flag_path, 'r') as f:
-                data = json.load(f)
-                return data.get('configured', False)
-    except Exception as e:
-        print(f"警告: マウスポジション設定フラグの読み込みに失敗しました: {e}")
-    return False
+POSITION_CONFIG_PATH = os.path.join(_PROJECT_ROOT, 'data', 'config', 'positions.json')

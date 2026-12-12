@@ -8,6 +8,7 @@ import sys
 import os
 import tempfile
 import shutil
+from datetime import date, datetime
 from unittest.mock import patch, MagicMock
 
 # プロジェクトルートをパスに追加
@@ -37,38 +38,44 @@ class TestCreateTwitterHtmlAuto(unittest.TestCase):
         shutil.rmtree(self.temp_dir)
         self.pyautogui_patcher.stop()
 
-    @patch('src.create_twitter_html_all.get_position')
-    def test_get_position(self, mock_get_position):
-        """位置取得機能のテスト（モック）"""
-        mock_get_position.return_value = (100, 200)
-        from src.create_twitter_html_all import get_position
-        result = get_position("テスト用プロンプト")
-        self.assertEqual(result, (100, 200))
+    def test_build_search_query_with_date(self):
+        from src.create_twitter_html_all import build_search_query
 
-    @patch('src.create_twitter_html_all.get_position')
-    def test_get_position_retry(self, mock_get_position):
-        """位置取得の再試行テスト（モック）"""
-        mock_get_position.return_value = (100, 200)
-        from src.create_twitter_html_all import get_position
-        result = get_position("テスト用プロンプト")
-        self.assertEqual(result, (100, 200))
+        self.assertEqual(
+            build_search_query('kw', search_date=date(2025, 1, 15)),
+            'since:2025-01-15_00:00:00_JST until:2025-01-15_23:59:59_JST kw',
+        )
 
-    def test_save_html_to_file(self):
-        """HTMLファイル保存機能のテスト"""
-        from src.create_twitter_html_all import save_html_to_file
+    def test_build_search_query_with_until(self):
+        from src.create_twitter_html_all import build_search_query
 
-        html_content = "<html><body>テスト</body></html>"
-        date_str = "2025-01-15"
+        self.assertEqual(
+            build_search_query('kw', until=datetime(2025, 5, 8, 16, 54, 40)),
+            'until:2025-05-08_16:54:40_JST kw',
+        )
 
-        result = save_html_to_file(html_content, date_str)
+    def test_create_search_html_saves_file(self):
+        from src import create_twitter_html_all as module
 
-        self.assertIsNotNone(result)
-        self.assertTrue(os.path.exists(result))
+        positions = {'search_box': {'x': 1, 'y': 2}, 'extension_button': {'x': 3, 'y': 4}}
+        with patch.object(module, 'navigate_to_twitter_search'), \
+             patch.object(module, 'copy_html_with_extension', return_value='<html>テスト</html>'), \
+             patch.object(module.time, 'sleep'):
+            self.assertTrue(module.create_search_html('q', positions, 'data/input/250115.html'))
 
-        # ファイル内容を確認
-        with open(result, 'r', encoding='utf-8') as f:
-            content = f.read()
-        self.assertEqual(content, html_content)
+        with open('data/input/250115.html', encoding='utf-8') as f:
+            self.assertEqual(f.read(), '<html>テスト</html>')
+
+    def test_create_search_html_fails_without_html(self):
+        from src import create_twitter_html_all as module
+
+        positions = {'search_box': {'x': 1, 'y': 2}, 'extension_button': {'x': 3, 'y': 4}}
+        with patch.object(module, 'navigate_to_twitter_search'), \
+             patch.object(module, 'copy_html_with_extension', return_value=None), \
+             patch.object(module.time, 'sleep'):
+            self.assertFalse(module.create_search_html('q', positions, 'data/input/250115.html'))
+
+        self.assertFalse(os.path.exists('data/input/250115.html'))
 
     def test_validate_detail_html_for_tweet_accepts_matching_status(self):
         """対象ツイートの詳細HTMLだけを受理するテスト"""
@@ -136,325 +143,6 @@ class TestCreateTwitterHtmlAuto(unittest.TestCase):
             [unittest.mock.call('command'), unittest.mock.call('command'), unittest.mock.call('command')],
         )
         mock_copy.assert_called_once_with("https://x.com/user/status/12345")
-
-    def test_search_query_with_since(self):
-        """since指定ありの検索クエリ生成テスト"""
-        from src.create_twitter_html_all import main
-
-        # テスト用の引数を設定
-        test_args = ['create_twitter_html_all.py', '2025-01-15']
-
-        with patch('sys.argv', test_args):
-            with patch('pyperclip.paste') as mock_paste:
-                mock_paste.return_value = "until:2025-01-15_23:59:59_JST"
-
-                # main関数をモックして、検索クエリ生成部分のみテスト
-                with patch('src.create_twitter_html_all.get_position') as mock_get_position:
-                    with patch('src.create_twitter_html_all.navigate_to_twitter_search') as clickmock_navigate:
-                        with patch('src.create_twitter_html_all.copy_html_with_extension') as mock_copy:
-                            with patch('src.create_twitter_html_all.save_html_to_file') as mock_save:
-                                mock_get_position.return_value = (100, 100)
-                                mock_copy.return_value = "<html>test</html>"
-                                mock_save.return_value = "test.html"
-
-                                # main関数を実行
-                                result = main()
-
-                                # 検索クエリが正しく生成されたことを確認
-                                self.assertIsNotNone(result)
-
-    def test_search_query_without_date(self):
-        """日付指定なしの検索クエリ生成テスト"""
-        from src.create_twitter_html_all import main
-
-        # テスト用の引数を設定
-        test_args = ['create_twitter_html_all.py', '2025-01-15', '--no-date']
-
-        with patch('sys.argv', test_args):
-            with patch('pyperclip.paste') as mock_paste:
-                mock_paste.return_value = "until:2025-05-08_16:54:40_JST"
-
-                # main関数をモックして、検索クエリ生成部分のみテスト
-                with patch('src.create_twitter_html_all.get_position') as mock_get_position:
-                    with patch('src.create_twitter_html_all.navigate_to_twitter_search') as mock_navigate:
-                        with patch('src.create_twitter_html_all.copy_html_with_extension') as mock_copy:
-                            with patch('src.create_twitter_html_all.save_html_to_file') as mock_save:
-                                mock_get_position.return_value = (100, 100)
-                                mock_copy.return_value = "<html>test</html>"
-                                mock_save.return_value = "data/input/250508.html"
-
-                                # main関数を実行
-                                result = main()
-
-                                # 検索クエリが正しく生成されたことを確認
-                                self.assertIsNotNone(result)
-
-    def test_until_datetime_to_filename(self):
-        """until日時からファイル名を生成するテスト"""
-        from src.create_twitter_html_all import main
-
-        # テスト用の引数を設定
-        test_args = ['create_twitter_html_all.py', '2025-01-15', '--no-date']
-
-        with patch('sys.argv', test_args):
-            with patch('pyperclip.paste') as mock_paste:
-                mock_paste.return_value = "until:2025-05-08_16:54:40_JST"
-
-                # main関数をモックして、ファイル名生成部分のみテスト
-                with patch('src.create_twitter_html_all.get_position') as mock_get_position:
-                    with patch('src.create_twitter_html_all.navigate_to_twitter_search') as mock_navigate:
-                        with patch('src.create_twitter_html_all.copy_html_with_extension') as mock_copy:
-                            with patch('src.create_twitter_html_all.save_html_to_file') as mock_save:
-                                mock_get_position.return_value = (100, 100)
-                                mock_copy.return_value = "<html>test</html>"
-                                mock_save.return_value = "data/input/250508.html"
-
-                                # main関数を実行
-                                result = main()
-
-                                # ファイル名が正しく生成されたことを確認
-                                self.assertIsNotNone(result)
-
-    def test_until_datetime_to_filename_different_date(self):
-        """異なる日付でのuntil日時からファイル名を生成するテスト"""
-        from src.create_twitter_html_all import main
-
-        # テスト用の引数を設定
-        test_args = ['create_twitter_html_all.py', '2025-01-15', '--no-date']
-
-        with patch('sys.argv', test_args):
-            with patch('pyperclip.paste') as mock_paste:
-                mock_paste.return_value = "until:2025-12-25_10:30:15_JST"
-
-                # main関数をモックして、ファイル名生成部分のみテスト
-                with patch('src.create_twitter_html_all.get_position') as mock_get_position:
-                    with patch('src.create_twitter_html_all.navigate_to_twitter_search') as mock_navigate:
-                        with patch('src.create_twitter_html_all.copy_html_with_extension') as mock_copy:
-                            with patch('src.create_twitter_html_all.save_html_to_file') as mock_save:
-                                mock_get_position.return_value = (100, 100)
-                                mock_copy.return_value = "<html>test</html>"
-                                mock_save.return_value = "data/input/251225.html"
-
-                                # main関数を実行
-                                result = main()
-
-                                # ファイル名が正しく生成されたことを確認
-                                self.assertIsNotNone(result)
-
-    def test_invalid_until_datetime_format(self):
-        """不正なuntil日時形式のテスト"""
-        from src.create_twitter_html_all import main
-
-        # テスト用の引数を設定
-        test_args = ['create_twitter_html_all.py', '2025-01-15', '--no-date']
-
-        with patch('sys.argv', test_args):
-            with patch('pyperclip.paste') as mock_paste:
-                # 不正な形式のuntil日時
-                mock_paste.return_value = "until:invalid_format"
-
-                # main関数を実行してエラーが発生することを確認
-                with self.assertRaises(SystemExit):
-                    main()
-
-    def test_missing_until_datetime(self):
-        """until日時が存在しない場合のテスト"""
-        from src.create_twitter_html_all import main
-
-        # テスト用の引数を設定
-        test_args = ['create_twitter_html_all.py', '2025-01-15', '--no-date']
-
-        with patch('sys.argv', test_args):
-            with patch('pyperclip.paste') as mock_paste:
-                # until日時が存在しない
-                mock_paste.return_value = "some other content"
-
-                # main関数を実行してエラーが発生することを確認
-                with self.assertRaises(SystemExit):
-                    main()
-
-    def test_clipboard_until_datetime(self):
-        """クリップボードからuntil日時を取得するテスト"""
-        from src.create_twitter_html_all import main
-
-        # テスト用の引数を設定
-        test_args = ['create_twitter_html_all.py', '2025-01-15', '--no-date']
-
-        with patch('sys.argv', test_args):
-            with patch('pyperclip.paste') as mock_paste:
-                mock_paste.return_value = "until:2025-05-08_16:54:40_JST"
-
-                # main関数をモックして、until日時取得部分のみテスト
-                with patch('src.create_twitter_html_all.get_position') as mock_get_position:
-                    with patch('src.create_twitter_html_all.navigate_to_twitter_search') as mock_navigate:
-                        with patch('src.create_twitter_html_all.copy_html_with_extension') as mock_copy:
-                            with patch('src.create_twitter_html_all.save_html_to_file') as mock_save:
-                                mock_get_position.return_value = (100, 100)
-                                mock_copy.return_value = "<html>test</html>"
-                                mock_save.return_value = "test.html"
-
-                                # main関数を実行
-                                result = main()
-
-                                # until日時が正しく取得されたことを確認
-                                self.assertIsNotNone(result)
-
-    def test_clipboard_no_until_datetime(self):
-        """クリップボードにuntil日時がない場合のテスト"""
-        from src.create_twitter_html_all import main
-
-        # テスト用の引数を設定
-        test_args = ['create_twitter_html_all.py', '2025-01-15', '--no-date']
-
-        with patch('sys.argv', test_args):
-            with patch('pyperclip.paste') as mock_paste:
-                mock_paste.return_value = "some other content"
-
-                # main関数を実行してエラーが発生することを確認
-                with self.assertRaises(SystemExit):
-                    main()
-
-    def test_keyword_types(self):
-        """検索キーワードの種類テスト"""
-        from src.create_twitter_html_all import main
-
-        # 各キーワードタイプをテスト
-        keyword_types = ['default', 'thai', 'en', 'chikirin', 'custom']
-
-        for keyword_type in keyword_types:
-            with self.subTest(keyword_type=keyword_type):
-                # テスト用の引数を設定
-                test_args = ['create_twitter_html_all.py', '2025-01-15', '--keyword-type', keyword_type]
-
-                with patch('sys.argv', test_args):
-                    with patch('pyperclip.paste') as mock_paste:
-                        mock_paste.return_value = "until:2025-01-15_23:59:59_JST"
-
-                        # main関数をモックして、キーワード選択部分のみテスト
-                        with patch('src.create_twitter_html_all.get_position') as mock_get_position:
-                            with patch('src.create_twitter_html_all.navigate_to_twitter_search') as mock_navigate:
-                                with patch('src.create_twitter_html_all.copy_html_with_extension') as mock_copy:
-                                    with patch('src.create_twitter_html_all.save_html_to_file') as mock_save:
-                                        mock_get_position.return_value = (100, 100)
-                                        mock_copy.return_value = "<html>test</html>"
-                                        mock_save.return_value = "test.html"
-
-                                        # customキーワードの場合は入力もモック
-                                        if keyword_type == 'custom':
-                                            with patch('builtins.input') as mock_input:
-                                                mock_input.return_value = "custom keyword"
-                                                result = main()
-                                        else:
-                                            result = main()
-
-                                        # キーワードが正しく選択されたことを確認
-                                        self.assertIsNotNone(result)
-
-    def test_custom_keyword_input(self):
-        """カスタムキーワード入力テスト"""
-        from src.create_twitter_html_all import main
-
-        # テスト用の引数を設定
-        test_args = ['create_twitter_html_all.py', '2025-01-15', '--keyword-type', 'custom']
-
-        with patch('sys.argv', test_args):
-            with patch('pyperclip.paste') as mock_paste:
-                mock_paste.return_value = "until:2025-01-15_23:59:59_JST"
-
-                # main関数をモックして、カスタムキーワード入力部分のみテスト
-                with patch('src.create_twitter_html_all.get_position') as mock_get_position:
-                    with patch('src.create_twitter_html_all.navigate_to_twitter_search') as mock_navigate:
-                        with patch('src.create_twitter_html_all.copy_html_with_extension') as mock_copy:
-                            with patch('src.create_twitter_html_all.save_html_to_file') as mock_save:
-                                with patch('builtins.input') as mock_input:
-                                    mock_get_position.return_value = (100, 100)
-                                    mock_copy.return_value = "<html>test</html>"
-                                    mock_save.return_value = "test.html"
-                                    mock_input.return_value = "custom search keyword"
-
-                                    # main関数を実行
-                                    result = main()
-
-                                    # カスタムキーワードが正しく入力されたことを確認
-                                    self.assertIsNotNone(result)
-
-    def test_main_with_no_date_option(self):
-        """--no-dateオプション付きのmain関数テスト"""
-        from src.create_twitter_html_all import main
-
-        # テスト用の引数を設定
-        test_args = ['create_twitter_html_all.py', '2025-01-15', '--no-date']
-
-        with patch('sys.argv', test_args):
-            with patch('pyperclip.paste') as mock_paste:
-                mock_paste.return_value = "until:2025-05-08_16:54:40_JST"
-
-                # main関数をモックして、--no-dateオプション処理部分のみテスト
-                with patch('src.create_twitter_html_all.get_position') as mock_get_position:
-                    with patch('src.create_twitter_html_all.navigate_to_twitter_search') as mock_navigate:
-                        with patch('src.create_twitter_html_all.copy_html_with_extension') as mock_copy:
-                            with patch('src.create_twitter_html_all.save_html_to_file') as mock_save:
-                                mock_get_position.return_value = (100, 100)
-                                mock_copy.return_value = "<html>test</html>"
-                                mock_save.return_value = "data/input/250508.html"
-
-                                # main関数を実行
-                                result = main()
-
-                                # --no-dateオプションが正しく処理されたことを確認
-                                self.assertIsNotNone(result)
-
-    def test_search_query_generation_with_date(self):
-        """日付指定ありでの検索クエリ生成テスト（実際の動作）"""
-        from src.create_twitter_html_all import main
-
-        # テスト用の引数を設定
-        test_args = ['create_twitter_html_all.py', '2025-01-15']
-
-        with patch('sys.argv', test_args):
-            with patch('pyperclip.paste') as mock_paste:
-                mock_paste.return_value = "until:2025-01-15_23:59:59_JST"
-
-                # main関数をモックして、検索クエリ生成部分のみテスト
-                with patch('src.create_twitter_html_all.get_position') as mock_get_position:
-                    with patch('src.create_twitter_html_all.navigate_to_twitter_search') as mock_navigate:
-                        with patch('src.create_twitter_html_all.copy_html_with_extension') as mock_copy:
-                            with patch('src.create_twitter_html_all.save_html_to_file') as mock_save:
-                                mock_get_position.return_value = (100, 100)
-                                mock_copy.return_value = "<html>test</html>"
-                                mock_save.return_value = "test.html"
-
-                                # main関数を実行
-                                result = main()
-
-                                # 検索クエリが正しく生成されたことを確認
-                                self.assertIsNotNone(result)
-
-    def test_search_query_generation_with_no_date(self):
-        """日付指定なしでの検索クエリ生成テスト（実際の動作）"""
-        from src.create_twitter_html_all import main
-
-        # テスト用の引数を設定
-        test_args = ['create_twitter_html_all.py', '2025-01-15', '--no-date']
-
-        with patch('sys.argv', test_args):
-            with patch('pyperclip.paste') as mock_paste:
-                mock_paste.return_value = "until:2025-05-08_16:54:40_JST"
-
-                # main関数をモックして、検索クエリ生成部分のみテスト
-                with patch('src.create_twitter_html_all.get_position') as mock_get_position:
-                    with patch('src.create_twitter_html_all.navigate_to_twitter_search') as mock_navigate:
-                        with patch('src.create_twitter_html_all.copy_html_with_extension') as mock_copy:
-                            with patch('src.create_twitter_html_all.save_html_to_file') as mock_save:
-                                mock_get_position.return_value = (100, 100)
-                                mock_copy.return_value = "<html>test</html>"
-                                mock_save.return_value = "data/input/250508.html"
-
-                                # main関数を実行
-                                result = main()
-
-                                # 検索クエリが正しく生成されたことを確認
-                                self.assertIsNotNone(result)
 
 if __name__ == '__main__':
     unittest.main()

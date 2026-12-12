@@ -79,11 +79,6 @@ class TestConfig(unittest.TestCase):
         self.assertIn('{keyword}', config.SEARCH_QUERY_TEMPLATE_WITH_SINCE)
         self.assertIn('{keyword}', config.SEARCH_QUERY_TEMPLATE_WITHOUT_SINCE)
 
-    def test_date_format_exists(self):
-        """日付形式が定義されていることを確認"""
-        self.assertIsNotNone(config.DATE_FORMAT)
-        self.assertIsNotNone(config.TIME_FORMAT)
-
     def test_wait_seconds_exist(self):
         """UI操作の待機秒数が定義されていることを確認"""
         expected_keys = {
@@ -107,9 +102,10 @@ class TestConfig(unittest.TestCase):
             self.assertIsInstance(wait_seconds, (int, float))
             self.assertGreaterEqual(wait_seconds, 0)
 
-    def test_debug_setting_exists(self):
-        """デバッグ設定が定義されていることを確認"""
-        self.assertIsInstance(config.DEBUG, bool)
+    def test_get_input_dir(self):
+        self.assertEqual(config.get_input_dir('default'), 'data/input')
+        self.assertEqual(config.get_input_dir('chikirin'), 'data/input/chikirin')
+        self.assertEqual(config.get_input_dir('chikirin', 'from:test'), 'data/input/searchkeyword')
 
 if __name__ == '__main__':
     unittest.main()
