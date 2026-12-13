@@ -8,7 +8,7 @@ data/output/txt/bk/*.txt
 data/output/csv/bk/*.csv
 
 # prefix別フォルダのデータファイル（chikirinなど）
-data/input/*/*.html
+data/input/**/*.html
 data/output/*/txt/*.txt
 data/output/*/csv/*.csv
 data/output/*/json/*.json
@@ -21,6 +21,11 @@ data/output/*/csv/bk/*.csv
 !data/output/txt/sample.txt
 !data/output/csv/all_tweets_sample.csv
 !data/output/json/sample.json
+
+# このプロジェクトとは無関係なローカル生成物
+/config/
+/data/scheduler/
+/models/
 
 # メモファイル
 memo.md

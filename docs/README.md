@@ -52,7 +52,7 @@ Twitter/X の検索結果 HTML からツイート情報を自動抽出・整理�
 
 この機能により、タイムラインで省略表示されていたツイートの全文を自動的に取得・保存できるようになりました。
 
-補足: マウスポジションは `data/config/positions.json` に保存されます。マルチディスプレイ環境などの負の座標系にも対応しています。TTY環境では実行時に「保存された位置を使用しますか？［y/N］」が表示されます。yで保存位置を使用、nで再取得します（非TTYでは自動で保存位置を使用）。
+補足: マウスポジションは `data/config/positions.json` に保存されます。マルチディスプレイ環境などの負の座標系にも対応しています。TTY環境では実行時に「保存された位置を使用しますか？ [Y/n]」が表示されます。Enter または y で保存位置を使用、n で再取得します（非TTYと連続実行モードでは確認せず保存位置を使用）。
 
 補足: 検索欄クリック後、HTMLコピー完了待ち、詳細ページ読み込み待ちなどの UI 操作待機時間は `config.py` の `WAIT_SECONDS` で調整できます。Copy HTML 拡張ボタン押下後の待機時間は `extension_copy_complete` で、標準値は 2.0 秒です。
 
@@ -67,21 +67,10 @@ pip install -r requirements.txt
 ## テストの実行
 
 ```bash
-# すべてのテストを実行
 python -m pytest tests/
-
-# 詳細な出力付きでテストを実行
-python -m pytest -v tests/
-
-# 特定のテストファイルを実行
-python -m pytest tests/test_args.py
-
-# 特定のテスト関数を実行
-python -m pytest tests/test_args.py::TestArgumentParser::test_all_with_no_date
-
-# カバレッジレポートを生成
-pytest --cov=src tests/
 ```
+
+pyautogui・クリップボードなどのブラウザ操作はテスト内でモックされます。
 
 ## セットアップ・事前準備
 
@@ -95,180 +84,53 @@ pytest --cov=src tests/
 
 ## 基本的な使い方
 
-### 一括実行（推奨）
+| サブコマンド | 内容 |
+| --- | --- |
+| `all` | 検索してHTMLを保存し、そのまま抽出する（推奨） |
+| `html` | 検索してHTMLを保存するだけ |
+| `extract` | 保存済みのHTMLからツイートを抽出する |
+| `merge` | 抽出結果を1つのCSVに結合する |
 
 ```bash
-# 日付省略（前日JSTを自動設定）
-python main.py all -k manekineko
-
-# 最新のツイートを取得（現在日時を使用）
-python main.py all --no-date -k manekineko
-
-# 特定の日付のツイートを取得（YYMMDD形式）
-python main.py all 250831 -k chikirin
-
-# 詳細表示モードで実行
-python main.py all 250831 -k manekineko --verbose
-
-# 連続実行モードで実行（-c は --continuous の短縮形）
-python main.py all 250831 -k manekineko -c 10
-
-# 複数キーワードを一括実行
-python main.py all 260105 -k intmax,thai,chikirin
+python main.py all -k manekineko            # 日付省略（前日JST）
+python main.py all 250831 -k chikirin       # 日付指定（YYMMDD）
+python main.py all --no-date -k manekineko  # クリップボードのuntil（無ければ現在時刻）より前
+python main.py all 250831 -k intmax,thai    # 複数キーワードを順に処理
+python main.py all 250831 -c 10             # 連続実行モード
+python main.py html 250706 -k chikirin      # HTMLの保存のみ
+python main.py extract 250706 -k chikirin   # 既存HTMLから抽出
+python main.py extract --no-date -k chikirin        # 最新のHTMLから抽出
+python main.py extract 250706 -k chikirin --detail  # 「さらに表示」の全文も取得
+python main.py merge -k chikirin            # CSVに結合
 ```
 
-### HTMLファイルの作成
+### オプション
 
-```bash
-# 基本形（日付指定）
-python main.py html 250706
+| オプション | 対象 | 内容 |
+| --- | --- | --- |
+| `-k`, `--keyword-type` | すべて | `default`, `thai`, `en`, `chikirin`, `manekineko`, `intmax`, `custom`（カンマ区切りで複数指定可） |
+| `--search-keyword` | `all` / `html` / `extract` | 検索語を直接指定。HTMLは `data/input/searchkeyword/` を使う |
+| `--no-date` | `all` / `html` / `extract` | 日付を使わない（日付引数より優先） |
+| `-c`, `--continuous 回数` | `all` | 連続実行モード |
+| `--detail` | `extract` | 詳細ページから全文を取得（ブラウザ操作あり） |
+| `-v`, `--verbose` | すべて | エラー時に詳細を表示 |
 
-# 日付省略（前日JSTを自動設定）
-python main.py html -k chikirin
-
-# 日付指定なし（現在日時を使用）
-python main.py html --no-date
-
-# キーワードタイプを指定
-python main.py html 250706 -k chikirin
-```
-
-- 指定日（例: 2025/07/06）の 0:00:00〜23:59:59 で検索
-- 日付未指定の場合は、前日（JST）の 0:00:00〜23:59:59 が自動設定されます
-- `--no-date` を指定すると、クリップボードから `until:YYYY-MM-DD_HH:MM:SS_JST` 形式の日時を取得
-- `--search-keyword` でカスタム検索キーワードを指定可能
-- `-k, --keyword-type` で事前に設定したキーワードタイプを指定可能
-- 結果は `data/input/250706.html` に保存され、自動的に抽出処理も実行
-
-### ツイートの抽出（既存HTMLから）
-
-```bash
-# 基本形（最新のHTMLファイルから抽出）
-python main.py extract -k manekineko
-
-# 特定の日付のHTMLから抽出
-python main.py extract 250706 -k chikirin
-
-# 詳細表示モードで実行
-python main.py extract 250706 -k manekineko --verbose
-```
-
-- 既存のHTMLファイルからツイートを抽出
-- 日付形式は `YYMMDD`
-- 結果は `data/output/` に保存
-
-```bash
-# 基本形
-python main.py extract 250706
-
-# キーワードタイプを指定
-python main.py extract 250706 --keyword-type en
-
-# 詳細表示モード
-python main.py extract 250706 -v
-```
-
-- 指定した日付のHTMLファイルからツイートを抽出
-- 抽出結果は `data/output/txt/` と `data/output/json/` に保存
-
-### テキストファイルのマージ
-
-```bash
-# 基本形
-python main.py merge
-
-# 特定のキーワードタイプのみマージ
-python main.py merge --keyword-type chikirin
-
-# 詳細表示モード
-python main.py merge -v
-```
-
-- 抽出済みのテキストファイルを1つのCSVに結合
-- デフォルトでは `data/output/csv/all_tweets.csv` に出力
-- キーワードタイプを指定すると、該当するフォルダ内のファイルのみを処理
-
-### キーワードタイプを指定する方法
-
-キーワードタイプは以下のいずれかの形式で指定できます：
-- `--keyword-type`（完全形）
-- `--k`（短縮形）
-- `-k`（短縮形）
-
-例：
-```bash
-# 以下の3つはすべて同じ意味
-python main.py html 250803 --keyword-type chikirin
-python main.py html 250803 --k chikirin
-python main.py html 250803 -k chikirin
-```
-
-### 一括実行（HTML作成 + 抽出）
-
-```bash
-# 基本形
-python main.py all 250706
-
-# 日付省略（前日JSTを自動設定）
-python main.py all -k manekineko
-
-# 日付指定なし（クリップボードから日時を取得）
-python main.py all --no-date
-
-# カスタム検索キーワードを指定
-python main.py all 250706 --search-keyword "from:example"
-
-# キーワードタイプを指定
-python main.py all 250706 -k chikirin
-```
-
-- `all` サブコマンドはHTML作成と抽出を一括で実行
-- 日付未指定の場合は前日（JST）で実行
-- `--no-date` と併用すると、クリップボードから `until:YYYY-MM-DD_HH:MM:SS_JST` 形式の日時を取得
-- HTMLの作成とツイート抽出を一括で実行
-- 個別に `html` と `extract` を実行するのと同じ
+- 指定日の 0:00:00〜23:59:59（JST）で検索します
+- `--no-date` はクリップボードの `until:YYYY-MM-DD_HH:MM:SS_JST` を使います。形式が違う場合は現在時刻になります
+- `extract` は指定したキーワードタイプのフォルダだけを参照します
+- 抽出すると、取得した最古のツイート日時が `until:...` 形式でクリップボードにコピーされます
 
 ### 連続実行モード
 
-連続実行モードを使用すると、初回実行時に指定したマウスポジションを保存し、次回以降は自動的に使用できます。
+1回目は指定した日付（または `--no-date` の条件）で取得し、2回目以降は**前回取得した最古のツイートより前**へ遡ります。それ以上遡れなくなると、指定回数の前でも終了します。
 
-```bash
-# 初回実行（マウスポジションを指定）
-python main.py all 250831 -k chikirin --continuous 10
-# または短縮形 -c を使用
-python main.py all 250831 -k chikirin -c 10
+2回目以降の結果は、上書きを避けるため `YYMMDD_HHMMSS` の名前で保存されます。
 
-# 2回目以降（保存されたマウスポジションを使用）
-python main.py all 250901 -k chikirin -c 10
-```
+### テキストファイルのマージ
 
-**パラメーター**:
-- `--continuous` または `-c`: 連続実行モードを有効にします
-- `回数`（必須）: 取得するツイートの回数を指定します
+`merge` は抽出結果のJSONとtxtを読み、`all_tweets.csv`（キーワードタイプ指定時は `{keyword_type}_tweets.csv`）を作成します。本文はJSONを優先し、JSONが無いツイートはtxtから補います。
 
-**注意**: 
-- ブラウザのレイアウトや解像度を変更した場合は、再度 `--continuous` フラグを指定してマウスポジションを再設定してください。
-- `回数` パラメーターは必ず指定してください。
- - マウスポジションは `data/config/positions.json` に保存されます。TTYでは都度「保存された位置を使用しますか？［y/N］」の確認があります。yで保存位置を使用します。
-
-### キーワード指定オプション
-
-```bash
-# キーワードタイプを指定（--keyword-type または短縮形 -k）
-python main.py --html 250706 --keyword-type en  # 完全形
-python main.py --html 250706 -k en             # 短縮形
-
-# カスタムキーワードで検索
-python main.py --html 250706 --search-keyword "ニュース ビザ"
-
-# キーワードタイプに chikirin を指定
-python main.py --html 250706 -k chikirin
-```
-
-- `--keyword-type` の代わりに短縮形の `-k` が使用可能
-- `chikirin,thai` のようにカンマ区切りで指定することで、複数種類の検索を連続して実行
-- 設定ファイルで定義されたキーワードタイプか、`--search-keyword` で直接キーワードを指定
-- `chikirin` などのキーワードタイプを指定すると、専用フォルダにファイルが保存され、データが整理されます
+## dashboardへの登録（chikirin）
 
 `chikirin` の抽出に成功すると、抽出結果は自動的にdashboardのwatch-list APIへ登録されます。
 
@@ -288,53 +150,12 @@ python main.py --html 250706 -k chikirin
 
 この機能により、異なる検索条件のデータを混在させることなく、整理して管理できます。
 
-### キーワードタイプ別のデータ管理
-
-キーワードタイプを指定すると、自動的に専用フォルダが作成され、データが分離管理されます：
-
-- **デフォルトキーワード**: 
-  - `data/input/`
-  - `data/output/txt/`
-  - `data/output/json/`
-  - `data/output/csv/all_tweets.csv`
-
-- **chikirin キーワード**: 
-  - `data/input/chikirin/`
-  - `data/output/chikirin/txt/`
-  - `data/output/chikirin/json/`
-  - `data/output/chikirin/csv/chikirin_tweets.csv`
-
-- **その他のキーワード**: 
-  - `data/input/{prefix}/`
-  - `data/output/{prefix}/txt/`
-  - `data/output/{prefix}/json/`
-  - `data/output/{prefix}/csv/{keyword_type}_tweets.csv`
-
-これにより、異なる検索条件のデータを混在させることなく、整理して管理できます。
-
----
-
-## コマンド例・検索クエリ・前提条件
-
-| コマンド例                                           | 検索クエリの例                                                                   | 注意点                                                           |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `python main.py --html 250706`                       | `since:2025-07-06_00:00:00_JST until:2025-07-06_23:59:59_JST dtv ビザ`            | なし（コマンド引数のみで OK）                                     |
-| `python main.py --html --no-date`                    | `until:2025-07-06_12:34:56_JST dtv ビザ`                                          | クリップボードに`until:YYYY-MM-DD_HH:MM:SS_JST`形式の文字列が必要 |
-| `python main.py --html 250803 --keyword-type chikirin` | `since:2025-08-03_00:00:00_JST until:2025-08-03_23:59:59_JST ちきりん ビザ`      | `--keyword-type` は `--k` または `-k` でも可 |
-| `python main.py all 260105 -k intmax,thai`         | 各キーワードで順次実行                                                           | 複数キーワードの一括実行                                         |
-| `python main.py --html 250706 -k chikirin`           | `since:2025-07-06_00:00:00_JST until:2025-07-06_23:59:59_JST #ちきりんセレクトTV` | なし（コマンド引数のみで OK）<br>`-k` は `--keyword-type` の短縮形 |
-| `python main.py --extract 250706`                    | -                                                                                | 指定した日付のHTMLからツイートを抽出                              |
-| `python main.py --merge`                             | -                                                                                | 抽出済みのテキストファイルをCSVに結合                             |
-| `python main.py --auto 250706`                       | `since:2025-07-06_00:00:00_JST until:2025-07-06_23:59:59_JST`（自動設定）         | HTML作成とツイート抽出を一括実行                                  |
-
----
-
 ## クリップボード until の使い方・具体的なユースケース
 
 ### 1. 初回（例：2025 年 7 月 6 日分）を取得
 
 ```bash
-python main.py html 250706
+python main.py all 250706
 ```
 
 - 検索クエリ：
@@ -345,7 +166,7 @@ python main.py html 250706
 ### 2. さらに前日以前のツイートを取得したい場合（繰り返し取得）
 
 ```bash
-python main.py html --no-date
+python main.py all --no-date
 ```
 
 - クリップボードの内容（例：`until:2025-07-06_12:34:56_JST`）が検索クエリの until に使われる
@@ -356,40 +177,13 @@ python main.py html --no-date
 ### 3. 以降、繰り返し
 
 - 2 回目の取得でもっと古いツイートが見つかれば、その最古ツイートの日時がまたクリップボードにコピーされる
-- そのまま `python main.py html --no-date` を繰り返すことで、どんどん過去に遡ってツイートを取得できる
+- そのまま `python main.py all --no-date` を繰り返すことで、どんどん過去に遡ってツイートを取得できる
 
 **ポイント**
 
 - 初回は日付指定で「その日全体」を取得
 - 2 回目以降は「前回の最古ツイートより前（until）」で繰り返し取得
 - クリップボードの内容はツールが自動で更新するので、ユーザーはコマンドを繰り返すだけで OK
-
----
-
-## 詳細な仕様・オプション説明
-
-- **html コマンド**
-  - `python main.py html <YYMMDD>`: 指定日付で検索・保存・抽出
-  - `python main.py html`: 日付省略時は前日（JST）で検索・保存・抽出
-  - `python main.py html --no-date`: クリップボードの until 日時で検索・保存・抽出
-  - `--keyword-type`, `--search-keyword` でキーワード指定可
-- **extract コマンド**
-  - `python main.py extract <YYMMDD>`: 既存 HTML から抽出のみ
-- **merge コマンド**
-  - `python main.py merge`: デフォルトキーワードタイプのファイルをマージして CSV 作成
-  - `python main.py merge --keyword-type <type>` または `-k <type>`: 特定キーワードタイプのみマージ
-  - 使用可能なキーワードタイプ: `default`, `thai`, `en`, `chikirin`, `intmax`, `manekineko`, `custom`
-
----
-
-## テスト
-
-- テストは`tests/`配下に充実
-- 実行方法:
-  ```bash
-  python -m unittest discover tests
-  ```
-- pyautogui や get_position 等のマウス操作・ユーザー入力はテスト時に自動でモックされ、実際の操作は発生しません
 
 ---
 
@@ -406,9 +200,9 @@ python main.py html --no-date
    - タイムゾーン変換が正しく動作しているか確認
 4. **日付引数エラー**
    - 日付は YYMMDD 形式（例：250706）で指定できます
-   - 日付を省略すると、前日（JST）が自動的に設定されます（`html`/`all`）
-5. **--no-date オプションでエラー**
-   - クリップボードに until 日時（until:YYYY-MM-DD_HH:MM:SS_JST 形式）が必要です
+   - 日付を省略すると、前日（JST）が自動的に設定されます（`html`/`all`。`extract` は日付か `--no-date` が必須）
+5. **--no-date で意図しない期間になる**
+   - クリップボードが `until:YYYY-MM-DD_HH:MM:SS_JST` 形式でない場合は現在時刻が使われます
 
 ---
 
@@ -416,35 +210,21 @@ python main.py html --no-date
 
 ```
 twitter-html-extractor/
-├── src/                          # ソースコード
-│   ├── extract_tweets_from_html.py
-│   ├── merge_all_txt_to_csv.py
-│   └── create_twitter_html_all.py
-├── data/                         # データフォルダ
-│   ├── input/                    # 入力ファイル（スクリプトで自動生成）
-│   │   └── chikirin/            # chikirinキーワード用専用フォルダ
-│   ├── output/                   # 出力ファイル
-│       ├── txt/                  # テキストファイル
-│       ├── json/                 # JSONファイル
-│       ├── csv/                  # CSVファイル
-│       └── chikirin/            # chikirinキーワード用専用フォルダ
-│           ├── txt/              # テキストファイル
-│           ├── json/             # JSONファイル
-│           └── csv/              # CSVファイル
-│   └── config/                   # 設定（マウスポジションなど）
-│       └── positions.json        # 保存されたマウスポジション
-├── docs/                         # ドキュメント
-│   └── README.md
-├── tests/                        # テストファイル
-│   ├── test_extract_tweets.py
-│   ├── test_merge_csv.py
-│   ├── test_create_html.py
-│   ├── test_create_twitter_html_auto.py
-│   └── run_tests.py
-├── main.py                       # エントリーポイント
-├── config.py                     # 設定ファイル（キーワード、保存先、待機秒数など）
-├── requirements.txt
-└── .gitignore
+├── main.py                       # CLIエントリーポイント
+├── config.py                     # キーワード、保存先、待機秒数など
+├── src/
+│   ├── create_twitter_html_all.py  # ブラウザ操作（検索・詳細ページ）
+│   ├── extract_tweets_from_html.py # HTMLからの抽出と保存
+│   ├── merge_all_txt_to_csv.py     # CSVへの結合
+│   ├── positions.py                # マウスポジション
+│   ├── date_utils.py               # 日付と until の変換
+│   └── chikirin_watch_list_api.py  # dashboard登録
+├── data/
+│   ├── input/                    # 取得したHTML（キーワードごとのフォルダ、detail/）
+│   ├── output/                   # txt / json / csv
+│   └── config/positions.json     # 保存されたマウスポジション
+├── tests/
+└── docs/README.md
 ```
 
 ---
@@ -458,6 +238,12 @@ twitter-html-extractor/
 ## 更新履歴
 
 ### [Unreleased]
+- 連続実行モードが毎回同じ期間を検索していた不具合を修正（最古のツイートより前へ遡る）
+- `merge` で本文やツイートが欠ける不具合を修正
+- `extract` が別キーワードのHTMLを読むことがある不具合を修正
+- `extract` 単体が常に失敗する不具合を修正し、`--detail` を追加
+- `--continuous` は `all` 専用に変更
+- `src/*.py` の単体実行を廃止（`main.py` を使用）
 - 連続実行モード（`--continuous` フラグ）を追加
 - 引数処理のスコープ問題を修正
 - エラーハンドリングを強化
