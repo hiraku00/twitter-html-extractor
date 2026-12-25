@@ -5,13 +5,18 @@
 """
 
 import os
+import re
 
-# デフォルトの検索キーワード
+# キーワードタイプ省略時に使うもの
+DEFAULT_KEYWORD_TYPE = 'dtv'
 DEFAULT_SEARCH_KEYWORD = '"dtv" "ビザ"'
+
+# 旧名も受け付ける
+KEYWORD_TYPE_ALIASES = {'default': DEFAULT_KEYWORD_TYPE}
 
 # 検索キーワードの定義
 SEARCH_KEYWORDS = {
-    'default': '"dtv" "ビザ"',
+    'dtv': DEFAULT_SEARCH_KEYWORD,
     'thai': '"dtv" "タイ"',
     'en': '"dtv" "visa"',
     'chikirin': '#ちきりんセレクトTV',
@@ -22,7 +27,7 @@ SEARCH_KEYWORDS = {
 
 # キーワードタイプとprefixのマッピング
 KEYWORD_PREFIX_MAPPING = {
-    'default': None,            # data/input/ 直下に保存
+    'dtv': 'dtv',               # data/input/dtv/ に保存
     'thai': 'thai',             # data/input/thai/ に保存
     'en': 'en',                 # data/input/en/ に保存
     'chikirin': 'chikirin',     # data/input/chikirin/ に保存
@@ -34,35 +39,36 @@ KEYWORD_PREFIX_MAPPING = {
 # ファイルパス設定
 INPUT_FOLDER = "data/input"
 OUTPUT_FOLDER = "data/output"
-TXT_OUTPUT_FOLDER = "data/output/txt"
-JSON_OUTPUT_FOLDER = "data/output/json"
-CSV_OUTPUT_FOLDER = "data/output/csv"
 
 # prefix別のフォルダ設定
 def get_prefix_folders(prefix):
     """prefixに基づいてフォルダパスを取得"""
-    if prefix is None:
-        return {
-            'input': INPUT_FOLDER,
-            'output': OUTPUT_FOLDER,
-            'txt': TXT_OUTPUT_FOLDER,
-            'json': JSON_OUTPUT_FOLDER,
-            'csv': CSV_OUTPUT_FOLDER
-        }
-    else:
-        return {
-            'input': f"data/input/{prefix}",
-            'output': f"data/output/{prefix}",
-            'txt': f"data/output/{prefix}/txt",
-            'json': f"data/output/{prefix}/json",
-            'csv': f"data/output/{prefix}/csv"
-        }
+    return {
+        'input': f"{INPUT_FOLDER}/{prefix}",
+        'output': f"{OUTPUT_FOLDER}/{prefix}",
+        'txt': f"{OUTPUT_FOLDER}/{prefix}/txt",
+        'json': f"{OUTPUT_FOLDER}/{prefix}/json",
+        'csv': f"{OUTPUT_FOLDER}/{prefix}/csv"
+    }
+
+def get_keyword_folders(keyword_type):
+    """キーワードタイプのフォルダパスを取得（未指定・不明なタイプは既定のフォルダ）"""
+    keyword_type = KEYWORD_TYPE_ALIASES.get(keyword_type, keyword_type)
+    return get_prefix_folders(KEYWORD_PREFIX_MAPPING.get(keyword_type, DEFAULT_KEYWORD_TYPE))
 
 def get_input_dir(keyword_type, search_keyword=None):
     """HTMLの保存・読み込み先。カスタム検索キーワード指定時は searchkeyword フォルダ。"""
     if search_keyword:
         return f"{INPUT_FOLDER}/searchkeyword"
-    return get_prefix_folders(KEYWORD_PREFIX_MAPPING.get(keyword_type))['input']
+    return get_keyword_folders(keyword_type)['input']
+
+# 年月フォルダ名（YYMM）の glob パターン
+MONTH_DIR_PATTERN = '[0-9]' * 4
+
+def dated_path(folder, stem, extension):
+    """YYMMDD で始まる名前は年月フォルダ（YYMM）の下、それ以外は直下のパスにする。"""
+    month = stem[:4] if re.match(r'\d{6}([_-]|$)', stem) else ''
+    return os.path.join(folder, month, f"{stem}.{extension}")
 
 # 検索クエリのテンプレート
 SEARCH_QUERY_TEMPLATE_WITH_SINCE = 'since:{date}_00:00:00_JST {until_datetime} {keyword}'

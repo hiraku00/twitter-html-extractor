@@ -91,12 +91,12 @@ class TestRun(RunTestCase):
         self.results = [tweets('2025/08/26 10:00:00', '2025/08/26 09:00:00', '2025/08/26 11:00:00')]
         self.assertTrue(self.run_command('all', '250826'))
         self.assertEqual(self.copied, ['until:2025-08-26_09:00:00_JST'])
-        self.assertEqual(self.paths, ['data/input/250826.html'])
+        self.assertEqual(self.paths, ['data/input/dtv/2508/250826.html'])
 
     def test_search_keyword_uses_its_own_folder(self):
         self.results = [tweets('2025/08/26 10:00:00')]
         self.run_command('all', '250826', '--search-keyword', 'from:test')
-        self.assertEqual(self.paths, ['data/input/searchkeyword/250826.html'])
+        self.assertEqual(self.paths, ['data/input/searchkeyword/2508/250826.html'])
 
     def test_no_date_reads_clipboard_once_for_all_keywords(self):
         self.results = [tweets('2025/05/01 10:00:00'), tweets('2025/05/02 10:00:00')]
@@ -118,13 +118,23 @@ class TestRun(RunTestCase):
         self.assertEqual(len(self.queries), 2)
 
     def test_continuous_retries_after_failure(self):
-        self.results = [[], tweets('2025/08/26 12:00:00')]
+        self.results = [None, tweets('2025/08/26 12:00:00')]
         self.assertTrue(self.run_command('all', '250826', '-c', '2'))
         self.assertEqual(self.queries[0], self.queries[1])
 
     def test_continuous_returns_false_when_nothing_succeeds(self):
-        self.results = [[], []]
+        self.results = [None, None]
         self.assertFalse(self.run_command('all', '250826', '-c', '2'))
+
+    def test_zero_results_is_success(self):
+        self.results = [[]]
+        self.assertTrue(self.run_command('all', '250826'))
+        self.assertEqual(self.copied, [])
+
+    def test_continuous_stops_on_zero_results(self):
+        self.results = [tweets('2025/08/26 12:00:00'), []]
+        self.assertTrue(self.run_command('all', '250826', '-c', '5'))
+        self.assertEqual(len(self.queries), 2)
 
     def test_extract_does_not_fall_back_to_other_keyword_folder(self):
         self.assertFalse(self.run_command('extract', '990101', '-k', 'chikirin'))

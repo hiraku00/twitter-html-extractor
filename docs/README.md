@@ -108,7 +108,7 @@ python main.py merge -k chikirin            # CSVに結合
 
 | オプション | 対象 | 内容 |
 | --- | --- | --- |
-| `-k`, `--keyword-type` | すべて | `default`, `thai`, `en`, `chikirin`, `manekineko`, `intmax`, `custom`（カンマ区切りで複数指定可） |
+| `-k`, `--keyword-type` | すべて | `dtv`（省略時。旧名 `default` も可）, `thai`, `en`, `chikirin`, `manekineko`, `intmax`, `custom`（カンマ区切りで複数指定可） |
 | `--search-keyword` | `all` / `html` / `extract` | 検索語を直接指定。HTMLは `data/input/searchkeyword/` を使う |
 | `--no-date` | `all` / `html` / `extract` | 日付を使わない（日付引数より優先） |
 | `-c`, `--continuous 回数` | `all` | 連続実行モード |
@@ -128,7 +128,7 @@ python main.py merge -k chikirin            # CSVに結合
 
 ### テキストファイルのマージ
 
-`merge` は抽出結果のJSONとtxtを読み、`all_tweets.csv`（キーワードタイプ指定時は `{keyword_type}_tweets.csv`）を作成します。本文はJSONを優先し、JSONが無いツイートはtxtから補います。
+`merge` は抽出結果のJSONとtxtを全ての年月フォルダから読み、`{keyword_type}_tweets.csv` を作成します。本文はJSONを優先し、JSONが無いツイートはtxtから補います。
 
 ## dashboardへの登録（chikirin）
 
@@ -142,13 +142,18 @@ python main.py merge -k chikirin            # CSVに結合
 
 ### キーワードタイプ別フォルダ機能
 
-キーワードタイプを指定すると、自動的に専用フォルダが作成され、データが分離管理されます：
+データはキーワードタイプごとのフォルダに分け、その中を年月（`YYMM`）フォルダに分けて保存します。
 
-- **デフォルトキーワード**: `data/input/`, `data/output/txt/`, `data/output/json/`, `data/output/csv/`
-- **chikirin キーワード**: `data/input/chikirin/`, `data/output/chikirin/txt/`, `data/output/chikirin/json/`, `data/output/chikirin/csv/`
-- **その他のキーワード**: `data/input/{prefix}/`, `data/output/{prefix}/txt/`, `data/output/{prefix}/json/`, `data/output/{prefix}/csv/`
+```
+data/input/{keyword_type}/YYMM/YYMMDD.html
+data/output/{keyword_type}/txt/YYMM/YYMMDD.txt
+data/output/{keyword_type}/json/YYMM/YYMMDD.json
+data/output/{keyword_type}/csv/{keyword_type}_tweets.csv
+```
 
-この機能により、異なる検索条件のデータを混在させることなく、整理して管理できます。
+- キーワードタイプ省略時は `dtv` です
+- 「さらに表示」の詳細ページHTMLは、元のHTMLと同じ年月フォルダの `detail/` に保存します
+- `--search-keyword` 指定時のHTMLは `data/input/searchkeyword/YYMM/` に保存します
 
 ## クリップボード until の使い方・具体的なユースケース
 
@@ -220,8 +225,8 @@ twitter-html-extractor/
 │   ├── date_utils.py               # 日付と until の変換
 │   └── chikirin_watch_list_api.py  # dashboard登録
 ├── data/
-│   ├── input/                    # 取得したHTML（キーワードごとのフォルダ、detail/）
-│   ├── output/                   # txt / json / csv
+│   ├── input/                    # 取得したHTML（キーワード/YYMM/）
+│   ├── output/                   # キーワード/{txt,json}/YYMM/ と csv/
 │   └── config/positions.json     # 保存されたマウスポジション
 ├── tests/
 └── docs/README.md
@@ -238,6 +243,7 @@ twitter-html-extractor/
 ## 更新履歴
 
 ### [Unreleased]
+- 保存先を年月（YYMM）フォルダに分け、`default` を `dtv` に改名して他のキーワードと同じ階層に変更
 - 連続実行モードが毎回同じ期間を検索していた不具合を修正（最古のツイートより前へ遡る）
 - `merge` で本文やツイートが欠ける不具合を修正
 - `extract` が別キーワードのHTMLを読むことがある不具合を修正

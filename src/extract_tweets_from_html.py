@@ -15,6 +15,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import config
 from src.date_utils import JST, TWEET_DATETIME_FORMAT
 
+EMPTY_RESULT_SELECTOR = '[data-testid="emptyState"]'
+
 TWEET_SELECTORS = [
     'article[data-testid="tweet"]',
     'div[data-testid="tweet"]',
@@ -100,6 +102,13 @@ def _tweet_datetime(tweet_element):
     return parsed.astimezone(JST).strftime(TWEET_DATETIME_FORMAT)
 
 
+def is_empty_result(html_content):
+    """Xが「検索結果はありません」を表示しているHTMLかどうか"""
+    soup = BeautifulSoup(html_content, 'html.parser')
+    return (soup.select_one(EMPTY_RESULT_SELECTOR) is not None
+            and not any(soup.select_one(selector) for selector in TWEET_SELECTORS))
+
+
 def parse_tweets(html_content):
     """HTML文字列からツイートデータを抽出する"""
     soup = BeautifulSoup(html_content, 'html.parser')
@@ -112,6 +121,8 @@ def parse_tweets(html_content):
             break
 
     if not tweet_elements:
+        if soup.select_one(EMPTY_RESULT_SELECTOR):
+            return []
         print("ツイート要素が見つかりませんでした。HTMLの最初の1000文字:")
         print(html_content[:1000])
         return []
@@ -145,8 +156,10 @@ def extract_tweets_from_html(html_file_path):
 
 
 def find_latest_html(input_dir):
-    """フォルダ直下で最も新しいHTMLファイルを返す。無ければ None。"""
-    return max(glob.glob(os.path.join(input_dir, '*.html')), key=os.path.getmtime, default=None)
+    """年月フォルダと直下から、最も新しいHTMLファイルを返す。無ければ None。"""
+    paths = (glob.glob(os.path.join(input_dir, '*.html'))
+             + glob.glob(os.path.join(input_dir, config.MONTH_DIR_PATTERN, '*.html')))
+    return max(paths, key=os.path.getmtime, default=None)
 
 
 def format_tweet_text(text):
@@ -166,11 +179,11 @@ def format_tweet_text(text):
 
 def save_tweets_to_files(tweets, base_filename="extracted_tweets", keyword_type=None):
     """ツイートデータをtxtとJSONに保存する"""
-    folders = config.get_prefix_folders(config.KEYWORD_PREFIX_MAPPING.get(keyword_type))
-    os.makedirs(folders['txt'], exist_ok=True)
-    os.makedirs(folders['json'], exist_ok=True)
-    txt_path = os.path.join(folders['txt'], f"{base_filename}.txt")
-    json_path = os.path.join(folders['json'], f"{base_filename}.json")
+    folders = config.get_keyword_folders(keyword_type)
+    txt_path = config.dated_path(folders['txt'], base_filename, 'txt')
+    json_path = config.dated_path(folders['json'], base_filename, 'json')
+    os.makedirs(os.path.dirname(txt_path), exist_ok=True)
+    os.makedirs(os.path.dirname(json_path), exist_ok=True)
 
     with open(txt_path, "w", encoding="utf-8") as f:
         f.write(f"抽出日時: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")
@@ -241,13 +254,19 @@ def extract(html_path, keyword_type, positions=None):
     """HTMLからツイートを抽出して保存する。
 
     positions を渡すと「さらに表示」ツイートの全文を詳細ページから取得する。
-    出力ファイル名はHTMLファイル名と同じになる。抽出結果のリストを返す。
+    出力ファイル名はHTMLファイル名と同じになる。
+    抽出結果のリストを返す。検索結果が0件なら空リスト（ファイルは保存しない）、抽出に失敗したら None。
     """
     print(f"{html_path} からツイートを抽出しています...")
-    tweets = extract_tweets_from_html(html_path)
+    with open(html_path, 'r', encoding='utf-8') as f:
+        html_content = f.read()
+    tweets = parse_tweets(html_content)
     if not tweets:
+        if is_empty_result(html_content):
+            print("検索結果は0件でした。")
+            return []
         print("ツイートを抽出できませんでした。")
-        return []
+        return None
 
     stem = os.path.splitext(os.path.basename(html_path))[0]
     truncated = sum(tweet['has_show_more'] for tweet in tweets)

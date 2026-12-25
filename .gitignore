@@ -1,20 +1,8 @@
-# 実際のデータファイル（日付付き）
-data/input/*.html
-data/output/txt/*.txt
-data/output/csv/*.csv
-data/output/json/*.json
-data/input/bk/*.html
-data/output/txt/bk/*.txt
-data/output/csv/bk/*.csv
-
-# prefix別フォルダのデータファイル（chikirinなど）
+# 実際のデータファイル（階層を問わず除外）
 data/input/**/*.html
-data/output/*/txt/*.txt
-data/output/*/csv/*.csv
-data/output/*/json/*.json
-data/input/*/bk/*.html
-data/output/*/txt/bk/*.txt
-data/output/*/csv/bk/*.csv
+data/output/**/*.txt
+data/output/**/*.csv
+data/output/**/*.json
 
 # サンプルファイルは除外しない
 !data/input/sample.html

@@ -42,7 +42,8 @@ def keyword_types_arg(value):
 
 
 def split_keyword_types(value):
-    return [kt.strip() for kt in value.split(',')]
+    names = (kt.strip() for kt in value.split(','))
+    return [config.KEYWORD_TYPE_ALIASES.get(kt, kt) for kt in names]
 
 
 def date_arg(value):
@@ -62,7 +63,7 @@ def positive_int(value):
 
 def build_parser():
     common = argparse.ArgumentParser(add_help=False)
-    common.add_argument('--keyword-type', '-k', type=keyword_types_arg, default='default',
+    common.add_argument('--keyword-type', '-k', type=keyword_types_arg, default=config.DEFAULT_KEYWORD_TYPE,
                         help='キーワードタイプ（カンマ区切りで複数指定可）')
     common.add_argument('--verbose', '-v', action='store_true', help='エラー時に詳細を表示')
 
@@ -141,7 +142,7 @@ def resolve_until():
 
 
 def html_path(args, keyword_type, stem):
-    return os.path.join(config.get_input_dir(keyword_type, args.search_keyword), f"{stem}.html")
+    return config.dated_path(config.get_input_dir(keyword_type, args.search_keyword), stem, 'html')
 
 
 def create_html(args, keyword_type, keyword, positions, *, date=None, until=None, stem=None):
@@ -154,9 +155,9 @@ def create_html(args, keyword_type, keyword, positions, *, date=None, until=None
 
 
 def extract_and_copy_until(path, keyword_type, positions):
-    """抽出して、次回検索用の until をクリップボードにコピーする"""
+    """抽出して、次回検索用の until をクリップボードにコピーする。戻り値は extract と同じ。"""
     tweets = extract(path, keyword_type, positions)
-    oldest = oldest_datetime(tweets)
+    oldest = oldest_datetime(tweets or [])
     if oldest:
         try:
             pyperclip.copy(format_until(oldest))
@@ -204,9 +205,9 @@ def run_extract_command(args):
             path = find_latest_html(config.get_input_dir(keyword_type, args.search_keyword))
         if not path or not os.path.exists(path):
             folder = config.get_input_dir(keyword_type, args.search_keyword)
-            print(f"エラー: HTMLファイルが見つかりません: {path or folder + '/*.html'}")
+            print(f"エラー: HTMLファイルが見つかりません: {path or folder + '/YYMM/*.html'}")
             return False
-        return extract_and_copy_until(path, keyword_type, positions)
+        return extract_and_copy_until(path, keyword_type, positions) is not None
 
     return for_each_keyword(split_keyword_types(args.keyword_type), action, args.verbose)
 
@@ -226,7 +227,7 @@ def run_all_command(args):
     def action(keyword_type):
         path = create_html(args, keyword_type, keywords[keyword_type], positions,
                            date=args.date, until=until)
-        return path and extract_and_copy_until(path, keyword_type, positions)
+        return bool(path) and extract_and_copy_until(path, keyword_type, positions) is not None
 
     return for_each_keyword(keywords, action, args.verbose)
 
@@ -263,11 +264,11 @@ def run_continuous_mode(args):
             if not path:
                 return False
             tweets = extract_and_copy_until(path, keyword_type, positions)
-            if not tweets:
+            if tweets is None:
                 return False
             success_count += 1
             oldest = oldest_datetime(tweets)
-            if oldest is None or (previous and oldest >= previous):
+            if not tweets or oldest is None or (previous and oldest >= previous):
                 print(f"'{keyword_type}' はこれ以上遡れないため終了します")
                 active.remove(keyword_type)
             else:
