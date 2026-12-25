@@ -94,20 +94,21 @@ def _sort_key(tweet):
 
 
 def _files_by_stem(folder, extension):
-    return {
-        os.path.splitext(os.path.basename(path))[0]: path
-        for path in glob.glob(os.path.join(folder, f"*.{extension}"))
-    }
+    paths = (glob.glob(os.path.join(folder, f"*.{extension}"))
+             + glob.glob(os.path.join(folder, config.MONTH_DIR_PATTERN, f"*.{extension}")))
+    # 同じ名前が両方にあれば、後から並ぶ年月フォルダ側を使う
+    return {os.path.splitext(os.path.basename(path))[0]: path for path in paths}
 
 
-def merge_all_txt_to_csv(keyword_type='default'):
+def merge_all_txt_to_csv(keyword_type=config.DEFAULT_KEYWORD_TYPE):
     """指定キーワードタイプの抽出結果をまとめてCSVを作る。作成したら True。"""
+    keyword_type = config.KEYWORD_TYPE_ALIASES.get(keyword_type, keyword_type)
     if keyword_type not in config.KEYWORD_PREFIX_MAPPING:
         print(f"エラー: 無効なキーワードタイプ '{keyword_type}'")
         print(f"使用可能なキーワードタイプ: {', '.join(config.KEYWORD_PREFIX_MAPPING)}")
         return False
 
-    folders = config.get_prefix_folders(config.KEYWORD_PREFIX_MAPPING[keyword_type])
+    folders = config.get_keyword_folders(keyword_type)
     txt_files = _files_by_stem(folders['txt'], 'txt')
     json_files = _files_by_stem(folders['json'], 'json')
     stems = sorted(set(txt_files) | set(json_files))
@@ -124,7 +125,7 @@ def merge_all_txt_to_csv(keyword_type='default'):
     # 日時の昇順でソート
     all_tweets.sort(key=_sort_key)
 
-    csv_filename = "all_tweets.csv" if keyword_type == 'default' else f"{keyword_type}_tweets.csv"
+    csv_filename = f"{keyword_type}_tweets.csv"
     os.makedirs(folders['csv'], exist_ok=True)
     csv_file = os.path.join(folders['csv'], csv_filename)
 

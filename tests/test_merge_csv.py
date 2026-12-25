@@ -112,24 +112,24 @@ class TestMergeToCSV(unittest.TestCase):
         self.temp_dir = tempfile.mkdtemp()
         self.original_cwd = os.getcwd()
         os.chdir(self.temp_dir)
-        os.makedirs('data/output/txt')
-        os.makedirs('data/output/json')
+        os.makedirs('data/output/dtv/txt/2501')
+        os.makedirs('data/output/dtv/json/2501')
 
     def tearDown(self):
         os.chdir(self.original_cwd)
         shutil.rmtree(self.temp_dir)
 
     def test_merges_json_and_txt_only_files(self):
-        with open('data/output/json/250102.json', 'w', encoding='utf-8') as f:
+        with open('data/output/dtv/json/2501/250102.json', 'w', encoding='utf-8') as f:
             json.dump({'tweets': [{'datetime': '2025/01/02 00:00:00', 'text': 'from\njson.'}]}, f)
-        with open('data/output/txt/250102.txt', 'w', encoding='utf-8') as f:
+        with open('data/output/dtv/txt/2501/250102.txt', 'w', encoding='utf-8') as f:
             f.write("1.\nツイートURL: https://x.com/a/status/9\ntxt only\n" + "-" * 30 + "\n")
-        with open('data/output/txt/250101.txt', 'w', encoding='utf-8') as f:
+        with open('data/output/dtv/txt/2501/250101.txt', 'w', encoding='utf-8') as f:
             f.write("1.\n日時: 2025/01/01 00:00:00\nfrom txt\n" + "-" * 30 + "\n")
 
         self.assertTrue(merge_all_txt_to_csv('default'))
 
-        with open('data/output/csv/all_tweets.csv', encoding='utf-8') as f:
+        with open('data/output/dtv/csv/dtv_tweets.csv', encoding='utf-8') as f:
             rows = list(csv.reader(f))[1:]
         self.assertEqual([row[3] for row in rows], ['txt only', 'from txt', 'from json.'])
         self.assertEqual([row[4] for row in rows], ['250102.txt', '250101.txt', '250102.txt'])

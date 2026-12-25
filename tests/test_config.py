@@ -16,7 +16,7 @@ class TestConfig(unittest.TestCase):
 
     def test_search_keywords_exist(self):
         """検索キーワードが定義されていることを確認"""
-        self.assertIn('default', config.SEARCH_KEYWORDS)
+        self.assertIn('dtv', config.SEARCH_KEYWORDS)
         self.assertIn('thai', config.SEARCH_KEYWORDS)
         self.assertIn('en', config.SEARCH_KEYWORDS)
         self.assertIn('chikirin', config.SEARCH_KEYWORDS)
@@ -24,7 +24,7 @@ class TestConfig(unittest.TestCase):
 
     def test_keyword_prefix_mapping(self):
         """キーワードタイプとprefixのマッピングが正しく設定されていることを確認"""
-        self.assertIn('default', config.KEYWORD_PREFIX_MAPPING)
+        self.assertIn('dtv', config.KEYWORD_PREFIX_MAPPING)
         self.assertIn('thai', config.KEYWORD_PREFIX_MAPPING)
         self.assertIn('en', config.KEYWORD_PREFIX_MAPPING)
         self.assertIn('chikirin', config.KEYWORD_PREFIX_MAPPING)
@@ -34,7 +34,7 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(config.KEYWORD_PREFIX_MAPPING['chikirin'], 'chikirin')
 
         # 各キーワードタイプのprefixが正しく設定されていることを確認
-        self.assertIsNone(config.KEYWORD_PREFIX_MAPPING['default'])
+        self.assertEqual(config.KEYWORD_PREFIX_MAPPING['dtv'], 'dtv')
         self.assertEqual(config.KEYWORD_PREFIX_MAPPING['thai'], 'thai')
         self.assertEqual(config.KEYWORD_PREFIX_MAPPING['en'], 'en')
         self.assertEqual(config.KEYWORD_PREFIX_MAPPING['custom'], 'custom')
@@ -42,14 +42,6 @@ class TestConfig(unittest.TestCase):
     def test_get_prefix_folders(self):
         """prefix別フォルダ取得機能のテスト"""
         # prefixなしの場合
-        folders = config.get_prefix_folders(None)
-        self.assertEqual(folders['input'], config.INPUT_FOLDER)
-        self.assertEqual(folders['output'], config.OUTPUT_FOLDER)
-        self.assertEqual(folders['txt'], config.TXT_OUTPUT_FOLDER)
-        self.assertEqual(folders['json'], config.JSON_OUTPUT_FOLDER)
-        self.assertEqual(folders['csv'], config.CSV_OUTPUT_FOLDER)
-
-        # chikirin prefixの場合
         folders = config.get_prefix_folders('chikirin')
         self.assertEqual(folders['input'], 'data/input/chikirin')
         self.assertEqual(folders['output'], 'data/output/chikirin')
@@ -67,9 +59,6 @@ class TestConfig(unittest.TestCase):
         """ファイルパスが定義されていることを確認"""
         self.assertIsNotNone(config.INPUT_FOLDER)
         self.assertIsNotNone(config.OUTPUT_FOLDER)
-        self.assertIsNotNone(config.TXT_OUTPUT_FOLDER)
-        self.assertIsNotNone(config.JSON_OUTPUT_FOLDER)
-        self.assertIsNotNone(config.CSV_OUTPUT_FOLDER)
 
     def test_search_query_templates_exist(self):
         """検索クエリテンプレートが定義されていることを確認"""
@@ -102,8 +91,14 @@ class TestConfig(unittest.TestCase):
             self.assertIsInstance(wait_seconds, (int, float))
             self.assertGreaterEqual(wait_seconds, 0)
 
+    def test_dated_path(self):
+        self.assertEqual(config.dated_path('d', '261223', 'txt'), 'd/2612/261223.txt')
+        self.assertEqual(config.dated_path('d', '261223_120000', 'html'), 'd/2612/261223_120000.html')
+        self.assertEqual(config.dated_path('d', 'sample', 'html'), 'd/sample.html')
+
     def test_get_input_dir(self):
-        self.assertEqual(config.get_input_dir('default'), 'data/input')
+        self.assertEqual(config.get_input_dir('dtv'), 'data/input/dtv')
+        self.assertEqual(config.get_input_dir('default'), 'data/input/dtv')
         self.assertEqual(config.get_input_dir('chikirin'), 'data/input/chikirin')
         self.assertEqual(config.get_input_dir('chikirin', 'from:test'), 'data/input/searchkeyword')
 
